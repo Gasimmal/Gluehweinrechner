@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Glühwein-Rechner</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(160deg, #3b0d0d 0%, #5c1a1a 60%, #7a2e1d 100%);
+    min-height: 100vh;
+    color: #f7ece1;
+    display: flex;
+    justify-content: center;
+    padding: 2rem 1rem;
+  }
+  .card {
+    background: rgba(0, 0, 0, 0.35);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 560px;
+    width: 100%;
+    height: fit-content;
+    backdrop-filter: blur(6px);
+  }
+  h1 { font-size: 1.7rem; margin-bottom: 0.25rem; }
+  .sub { opacity: 0.75; margin-bottom: 1.5rem; font-size: 0.95rem; }
+  label { display: block; font-weight: 600; margin-bottom: 0.4rem; }
+  .input-row { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+  input[type="number"] {
+    flex: 1;
+    font-size: 1.3rem;
+    padding: 0.6rem 0.8rem;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(0, 0, 0, 0.3);
+    color: #fff;
+    width: 100%;
+  }
+  input[type="number"]:focus { outline: 2px solid #e8a04c; }
+  .quick { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 1.5rem; }
+  .quick button {
+    background: rgba(255, 255, 255, 0.12);
+    color: #f7ece1;
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 999px;
+    padding: 0.35rem 0.9rem;
+    font-size: 0.9rem;
+    cursor: pointer;
+  }
+  .quick button:hover { background: rgba(255, 255, 255, 0.22); }
+  table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+  th, td { padding: 0.55rem 0.5rem; text-align: left; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+  th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.7; }
+  td.amount { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  tr.total td { font-weight: 700; border-bottom: none; padding-top: 0.8rem; }
+  .factor { font-size: 0.9rem; opacity: 0.8; margin-top: 1rem; }
+  .hint { font-size: 0.85rem; opacity: 0.7; margin-top: 1.2rem; line-height: 1.5; }
+  .error { color: #ffb0a0; font-size: 0.9rem; margin-top: 0.5rem; display: none; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>🍷 Glühwein-Rechner</h1>
+  <p class="sub">Grundrezept: 4,73 Liter</p>
+
+  <label for="liters">Gewünschte Menge [Liter]</label>
+  <div class="input-row">
+    <input type="number" id="liters" min="0.1" step="0.1" value="4.73" inputmode="decimal">
+  </div>
+  <p class="error" id="error">Bitte eine Menge größer als 0 eingeben.</p>
+
+  <div class="quick">
+    <button data-l="1">1 L</button>
+    <button data-l="2.5">2,5 L</button>
+    <button data-l="4.73">4,73 L</button>
+    <button data-l="10">10 L</button>
+    <button data-l="20">20 L</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>Zutat</th><th style="text-align:right">Menge</th></tr>
+    </thead>
+    <tbody id="ingredients"></tbody>
+  </table>
+
+  <p class="factor" id="factor"></p>
+  <p class="hint">
+    Bei den Stückangaben (Obst, Gewürze, Teebeutel) wird immer aufgerundet, damit genug da ist.
+    Zucker ist auf 5 g gerundet.
+  </p>
+</div>
+
+<script>
+  const BASE_LITERS = 4.73;
+
+  const INGREDIENTS = [
+    { name: "Orangen", base: 5, unit: "Stück", type: "count" },
+    { name: "Zitronen", base: 2, unit: "Stück", type: "count" },
+    { name: "Zucker", base: 250, unit: "g", type: "sugar" },
+    { name: "Vanillestangen", base: 1, unit: "Stück", type: "count" },
+    { name: "Zimtstangen", base: 1, unit: "Stück", type: "count" },
+    { name: "Wasser", base: 1.5, unit: "L", type: "volume" },
+    { name: "Schwarzer Tee", base: 1, unit: "L", type: "volume", note: "Teebeutel separat" },
+    { name: "Rotwein", base: 1.125, unit: "L", type: "volume" },
+    { name: "Weißwein", base: 0.375, unit: "L", type: "volume" },
+    { name: "Rum", base: 0.25, unit: "L", type: "volume" },
+  ];
+
+  function formatVolume(liters) {
+    if (liters < 1) {
+      const ml = Math.round(liters * 1000);
+      return ml + " ml";
+    }
+    return liters.toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " L";
+  }
+
+  function teaBags(litersOfTea) {
+    return Math.ceil(litersOfTea * 5);
+  }
+
+  function compute(liters) {
+    const f = liters / BASE_LITERS;
+    return INGREDIENTS.map((ing) => {
+      const scaled = ing.base * f;
+      let amount, unit, note = ing.note || "";
+      switch (ing.type) {
+        case "count":
+          amount = Math.ceil(scaled);
+          unit = ing.unit;
+          break;
+        case "sugar":
+          amount = Math.round(scaled / 5) * 5;
+          unit = "g";
+          break;
+        case "volume":
+          amount = formatVolume(scaled);
+          unit = "";
+          break;
+      }
+      return { name: ing.name, text: unit ? amount + " " + unit : amount, note };
+    });
+  }
+
+  function render() {
+    const input = document.getElementById("liters");
+    const error = document.getElementById("error");
+    const tbody = document.getElementById("ingredients");
+    const factorEl = document.getElementById("factor");
+
+    const raw = input.value.replace(",", ".");
+    const liters = parseFloat(raw);
+
+    if (!isFinite(liters) || liters <= 0) {
+      error.style.display = "block";
+      tbody.innerHTML = "";
+      factorEl.textContent = "";
+      return;
+    }
+    error.style.display = "none";
+
+    const rows = compute(liters);
+    tbody.innerHTML = rows
+      .map((r) => {
+        const nameHtml = r.note ? r.name + " <small>(" + r.note + ")</small>" : r.name;
+        return "<tr><td>" + nameHtml + "</td><td class='amount'>" + r.text + "</td></tr>";
+      })
+      .join("");
+
+    const tea = rows.find((r) => r.name === "Schwarzer Tee");
+    const teaLiters = (1 * liters) / BASE_LITERS;
+    const bags = teaBags(teaLiters);
+    const bagsRow = "<tr><td>Teebeutel <small>(5 je Liter Tee)</small></td><td class='amount'>" + bags + " Beutel</td></tr>";
+    tbody.insertAdjacentHTML("beforeend", bagsRow);
+
+    const f = liters / BASE_LITERS;
+    factorEl.textContent = "Vielfaches des Grundrezepts: " +
+      f.toLocaleString("de-DE", { maximumFractionDigits: 2 }) + " ×";
+  }
+
+  document.getElementById("liters").addEventListener("input", render);
+  document.querySelectorAll(".quick button").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.getElementById("liters").value = btn.dataset.l;
+      render();
+    });
+  });
+
+  render();
+</script>
+</body>
+</html>
