@@ -90,7 +90,8 @@
   <p class="factor" id="factor"></p>
   <p class="hint">
     Bei den Stückangaben (Obst, Gewürze, Teebeutel) wird immer aufgerundet, damit genug da ist.
-    Zucker ist auf 5 g gerundet.
+    Zucker ist auf 5 g gerundet. Flaschenangaben gelten für Standardflaschen
+    (Wein 0,75 L, Rum 0,7 L) — im Code unter <code>bottle</code> anpassbar, falls deine Flaschen anders groß sind.
   </p>
 </div>
 
@@ -105,9 +106,9 @@
     { name: "Zimtstangen", base: 1, unit: "Stück", type: "count" },
     { name: "Wasser", base: 1.5, unit: "L", type: "volume" },
     { name: "Schwarzer Tee", base: 1, unit: "L", type: "volume", note: "Teebeutel separat" },
-    { name: "Rotwein", base: 1.125, unit: "L", type: "volume" },
-    { name: "Weißwein", base: 0.375, unit: "L", type: "volume" },
-    { name: "Rum", base: 0.25, unit: "L", type: "volume" },
+    { name: "Rotwein", base: 1.125, unit: "L", type: "volume", bottle: 0.75 },
+    { name: "Weißwein", base: 0.375, unit: "L", type: "volume", bottle: 0.75 },
+    { name: "Rum", base: 0.25, unit: "L", type: "volume", bottle: 0.7 },
   ];
 
   function formatVolume(liters) {
@@ -141,7 +142,7 @@
           unit = "";
           break;
       }
-      return { name: ing.name, text: unit ? amount + " " + unit : amount, note };
+      return { name: ing.name, text: unit ? amount + " " + unit : amount, note, bottle: ing.bottle, bottles: ing.bottle ? Math.ceil(scaled / ing.bottle) : 0, bottleSize: ing.bottle };
     });
   }
 
@@ -166,7 +167,12 @@
     tbody.innerHTML = rows
       .map((r) => {
         const nameHtml = r.note ? r.name + " <small>(" + r.note + ")</small>" : r.name;
-        return "<tr><td>" + nameHtml + "</td><td class='amount'>" + r.text + "</td></tr>";
+        let amountHtml = r.text;
+        if (r.bottle) {
+          amountHtml += "<br><small>→ " + r.bottles + " Flasche" + (r.bottles === 1 ? "" : "n") +
+            " à " + r.bottleSize.toLocaleString("de-DE") + " L</small>";
+        }
+        return "<tr><td>" + nameHtml + "</td><td class='amount'>" + amountHtml + "</td></tr>";
       })
       .join("");
 
