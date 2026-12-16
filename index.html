@@ -58,6 +58,16 @@
   tr.total td { font-weight: 700; border-bottom: none; padding-top: 0.8rem; }
   .factor { font-size: 0.9rem; opacity: 0.8; margin-top: 1rem; }
   .hint { font-size: 0.85rem; opacity: 0.7; margin-top: 1.2rem; line-height: 1.5; }
+  .bottle-info {
+    margin-top: 1rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    font-size: 0.88rem;
+    line-height: 1.5;
+  }
+  .bottle-info strong { display: block; margin-bottom: 0.15rem; }
   .error { color: #ffb0a0; font-size: 0.9rem; margin-top: 0.5rem; display: none; }
 </style>
 </head>
@@ -88,6 +98,7 @@
   </table>
 
   <p class="factor" id="factor"></p>
+  <div class="bottle-info" id="bottleInfo"></div>
   <p class="hint">
     Bei den Stückangaben (Obst, Gewürze, Teebeutel) wird immer aufgerundet, damit genug da ist.
     Zucker ist auf 5 g gerundet. Flaschenangaben gelten für Standardflaschen
@@ -194,6 +205,15 @@
       render();
     });
   });
+
+  const bottleIngredients = INGREDIENTS.filter((ing) => ing.bottle);
+  if (bottleIngredients.length) {
+    document.getElementById("bottleInfo").innerHTML =
+      "<strong>Standardflaschen</strong>" +
+      bottleIngredients
+        .map((ing) => ing.name + ": " + ing.bottle.toLocaleString("de-DE") + " L")
+        .join(" &middot; ");
+  }
 
   render();
 </script>
