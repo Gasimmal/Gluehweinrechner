@@ -163,23 +163,24 @@
     error.style.display = "none";
 
     const rows = compute(liters);
-    tbody.innerHTML = rows
-      .map((r) => {
-        const nameHtml = r.note ? r.name + " <small>(" + r.note + ")</small>" : r.name;
-        let amountHtml = r.text;
-        if (r.bottle) {
-          amountHtml += "<br><small>→ " + r.bottles + " Flasche" + (r.bottles === 1 ? "" : "n") +
-            " à " + r.bottleSize.toLocaleString("de-DE") + " L</small>";
-        }
-        return "<tr><td>" + nameHtml + "</td><td class='amount'>" + amountHtml + "</td></tr>";
-      })
-      .join("");
-
-    const tea = rows.find((r) => r.name === "Schwarzer Tee");
     const teaLiters = (1 * liters) / BASE_LITERS;
     const bags = teaBags(teaLiters);
     const bagsRow = "<tr><td>Teebeutel <small>(5 je Liter Tee)</small></td><td class='amount'>" + bags + " Beutel</td></tr>";
-    tbody.insertAdjacentHTML("beforeend", bagsRow);
+
+    let html = "";
+    rows.forEach((r) => {
+      const nameHtml = r.note ? r.name + " <small>(" + r.note + ")</small>" : r.name;
+      let amountHtml = r.text;
+      if (r.bottle) {
+        amountHtml += "<br><small>→ " + r.bottles + " Flasche" + (r.bottles === 1 ? "" : "n") +
+          " à " + r.bottleSize.toLocaleString("de-DE") + " L</small>";
+      }
+      html += "<tr><td>" + nameHtml + "</td><td class='amount'>" + amountHtml + "</td></tr>";
+      if (r.name === "Schwarzer Tee") {
+        html += bagsRow;
+      }
+    });
+    tbody.innerHTML = html;
 
     const f = liters / BASE_LITERS;
     factorEl.textContent = "Vielfaches des Grundrezepts: " +
